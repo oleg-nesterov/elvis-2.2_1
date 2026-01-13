@@ -1443,6 +1443,9 @@ static CHAR *htmltagatcursor(win, cursor)
 		}
 	}
 
+	if (!ret)
+		ret = dmnormal.tagatcursor(win, cursor);
+
 	/* return the URL or a NULL pointer */
 	return ret;
 }

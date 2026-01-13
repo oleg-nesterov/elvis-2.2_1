@@ -1247,23 +1247,20 @@ RESULT	ex_tag(xinf)
 	RESULT	result = RESULT_COMPLETE;
 	BUFFER	oldbuf;
 	MARK	(*loadfn) P_((CHAR *tagname, MARK from));
+	CHAR	*t;
 
 	assert(xinf->command == EX_TAG || xinf->command == EX_STAG);
 
 	/* save a copy of the previous tag, if there was one */
 	fromtag = o_previoustag ? CHARdup(o_previoustag) : NULL;
 
-	/* Search for the tag.  If the current buffer has no filename, then
-	 * we're probably in a browser.  When in a browser, we want to use the
-	 * normal tag search instead of the HTML tag search.
-	 */
-	if (o_filename(markbuffer(xinf->window->cursor))
-	 || (xinf->rhs && (CHARchr(xinf->rhs, '#')
-			|| CHARchr(xinf->rhs, '?')
-			|| !CHARncmp(xinf->rhs, toCHAR("buffer:"), 7))))
-		loadfn = xinf->window->md->tagload;
-	else
-		loadfn = dmnormal.tagload;
+	loadfn = dmnormal.tagload;
+	if (xinf->rhs) for (t = xinf->rhs; *t; ++t)
+		if (!elvalnum(*t) && !elvspace(*t)) {
+			loadfn = xinf->window->md->tagload;
+			break;
+		}
+
 	if (!loadfn)
 	{
 		msg(MSG_ERROR, "[s]the :$1 command is disabled", xinf->cmdname);
