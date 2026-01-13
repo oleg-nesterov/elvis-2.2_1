@@ -689,6 +689,9 @@ void tebuilddef(buf)
 		if (strcmp(tag->TAGFILE, tochar8(o_filename(buf))))
 			continue;
 
+		if (!tag->TAGKIND || !strchr("dfscuv", tag->TAGKIND[0]))
+			continue;
+
 		if (!(offset = atol(tag->TAGADDR)))
 			continue;
 

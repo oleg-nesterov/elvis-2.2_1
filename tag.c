@@ -12,7 +12,7 @@
 # endif
 
 /* This array stores the (dynamically allocated) names of attributes. */
-char *tagattrname[MAXATTR] = {"tagname", "tagfile", "tagaddress"};
+char *tagattrname[MAXATTR] = {"tagname", "tagfile", "tagaddress", "kind"};
 
 /* This stores the search direction to be used with regular expressions */
 ELVBOOL	tagforward;
@@ -57,7 +57,7 @@ void tagnamereset()
 {
 	int	i;
 
-	for (i = 3; i < MAXATTR && tagattrname[i]; i++)
+	for (i = 4; i < MAXATTR && tagattrname[i]; i++)
 	{
 		safefree(tagattrname[i]);
 		tagattrname[i] = NULL;

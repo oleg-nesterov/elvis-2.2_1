@@ -7,6 +7,7 @@
 #define TAGNAME	attr[0]
 #define TAGFILE attr[1]
 #define TAGADDR	attr[2]
+#define TAGKIND	attr[3]
 
 /* values of a single tag */
 typedef struct tag_s
