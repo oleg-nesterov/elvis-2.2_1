@@ -1713,7 +1713,12 @@ static MARK htmltagload(tagname, from)
 		exfree(&xinfb);
 		safefree(addr);
 	}
+	else
+		goto ret;
 
+	markbuffer(&retmark)->savetopm = -1;
+
+ret:
 	return &retmark;
 }
 

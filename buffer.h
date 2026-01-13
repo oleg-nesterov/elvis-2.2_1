@@ -31,6 +31,7 @@ typedef struct buffer_s
 	long		changepos;	/* position of the most recent change to this buffer */
 	long		undoline;	/* line number of "undolnptr" version */
 	long		docursor;	/* cursor position when "willdo" was set */
+	long		savetopm;
 	long		ntagdefs;	/* number of items in tagdef array */
 	struct tedef_s	*tagdef;	/* tag definitions in this buf */
 #ifdef FEATURE_AUTOCMD

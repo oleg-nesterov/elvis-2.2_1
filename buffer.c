@@ -1150,6 +1150,8 @@ BUFFER bufalloc(name, bufinfo, internal)
 	/* allocate buffer struct */
 	buffer = (BUFFER)safekept(1, sizeof(*buffer));
 
+	buffer->savetopm = -1;
+
 	/* create a low-level buffer */
 	if (bufinfo)
 	{

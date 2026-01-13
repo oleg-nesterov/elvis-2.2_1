@@ -1018,6 +1018,8 @@ static MARK tagload(tagname, from)
 		goto NotFound;
 	}
 
+	buf->savetopm = -1;
+
 	/* convert the tag address into a line number */
 	scanstring(&cp, toCHAR(tag->TAGADDR));
 	memset((char *)&xinfb, 0, sizeof xinfb);

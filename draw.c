@@ -1847,11 +1847,21 @@ void drawimage(win)
 	}
 	if (win->di->curbuf != markbuffer(win->cursor))
 	{
-		/* place the cursor's line at the center of the screen */
-		markset(win->di->topmark, dispmove(win, -(o_lines(win) / 2), 0));
+		MARK topmark = win->di->topmark;
+
+		if (win->di->curbuf)
+			win->di->curbuf->savetopm = markoffset(topmark);
+
+		marksetbuffer(topmark, markbuffer(win->cursor));
+		marksetoffset(topmark, markbuffer(win->cursor)->savetopm);
+
+		if (markoffset(topmark) < 0)
+			/* place the cursor's line at the center of the screen */
+			markset(topmark, dispmove(win, -(o_lines(win) / 2), 0));
+
 		marksetbuffer(win->di->bottommark, markbuffer(win->cursor));
 		marksetoffset(win->di->bottommark, o_bufchars(markbuffer(win->cursor)));
-		win->di->logic = DRAW_CENTER;
+		win->di->logic = DRAW_SCRATCH;
 		win->di->curbuf = markbuffer(win->cursor);
 	}
 
