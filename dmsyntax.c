@@ -1453,8 +1453,11 @@ if (t == '\t') {
 				}
 #endif
 
-				/* is the word followed by a '(' ? */
-				if (up && sinfo->function && *up == sinfo->function)
+				if (sinfo->allcaps && upper >= 1 && lower == 0)
+				{
+					sinfo->token = OTHER;
+				}
+				else if (up && sinfo->function && *up == sinfo->function)
 				{
 					sinfo->token = FUNCTION;
 				}
@@ -1463,10 +1466,6 @@ if (t == '\t') {
 					sinfo->token = OTHER;
 				}
 				else if (sinfo->initialpunct && !elvalnum(undec[0]))
-				{
-					sinfo->token = OTHER;
-				}
-				else if (sinfo->allcaps && upper >= 2 && lower == 0)
 				{
 					sinfo->token = OTHER;
 				}
