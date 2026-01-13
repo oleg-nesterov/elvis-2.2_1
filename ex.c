@@ -2775,7 +2775,7 @@ static RESULT execute(xinf)
 	 * then make the command's default buffer be the one used by :set.
 	 */
 	origdef = bufdefault;
-	if (xinf->window && markbuffer(&xinf->defaddr) !=
+	if (1 || xinf->window && markbuffer(&xinf->defaddr) !=
 		markbuffer(xinf->window->state && xinf->window->state->pop
 			? xinf->window->state->pop->cursor
 			: xinf->window->cursor))
