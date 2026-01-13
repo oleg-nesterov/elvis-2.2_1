@@ -335,7 +335,7 @@ static struct
 #endif
 /*~   */{"~",		EX_SUBRECENT,	ex_substitute,	a_Range | a_Rhs,			q_Undo				},
 #ifdef FEATURE_ALIAS
-/*~   */{" "/*dummy name*/,EX_DOALIAS,	ex_doalias,	a_Range | a_Bang | a_Rhs,		q_Exrc 				},
+/*~   */{" "/*dummy name*/,EX_DOALIAS,	ex_doalias,	a_Range | a_Bang | a_Rhs,		q_Exrc | q_Zero			},
 #endif
 };
 
