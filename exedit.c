@@ -322,22 +322,18 @@ RESULT	ex_move(xinf)
 	/* copy the text.  Adjust the offsets explicitly */
 	bufpaste(xinf->destaddr, xinf->fromaddr, xinf->toaddr);
 	len = oldto - oldfrom;
-	if (olddest <= oldfrom)
-	{
-		oldfrom += len;
-		oldto += len;
-	}
 
 	/* leave the cursor on the last line of the destination */
-	xinf->newcurs = markalloc(markbuffer(xinf->fromaddr), olddest+len-1);
+	xinf->newcurs = markalloc(markbuffer(xinf->destaddr), olddest+len-1);
 	marksetoffset(xinf->newcurs, markoffset(
 		(*dmnormal.move)(xinf->window, xinf->newcurs, 0L, 0L, ElvFalse)));
 
 	/* If moving (not copying) then delete source */
 	if (xinf->command == EX_MOVE)
 	{
-		marksetoffset(xinf->fromaddr, oldfrom);
-		marksetoffset(xinf->toaddr, oldto);
+		/* Actually, markadjust() (called from bufpaste())
+		   should be fixed. */
+		marksetoffset(xinf->fromaddr, markoffset(xinf->toaddr) - len);
 		bufreplace(xinf->fromaddr, xinf->toaddr, NULL, 0);
 	}
 
