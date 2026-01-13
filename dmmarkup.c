@@ -1075,7 +1075,7 @@ static TOKEN *htmlget(refp)
 			if (**refp == '=')
 				lower = ElvFalse;
 			else if (elvspace(**refp))
-				lower = ElvTrue;
+				; //lower = ElvTrue;
 
 			if (**refp <= ' ')
 				rettok.text[rettok.nchars] = ' ';
