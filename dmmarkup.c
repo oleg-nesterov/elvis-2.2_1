@@ -1590,6 +1590,7 @@ static MARK htmltagload(tagname, from)
 	else
 	{
 		marktmp(retmark, bufload(NULL, filename, ElvFalse), 0);
+		retmark.offset = retmark.buffer->docursor;
 	}
 	safefree(fnfree);
 	if (!markbuffer(&retmark) || o_bufchars(markbuffer(&retmark)) == 0)
