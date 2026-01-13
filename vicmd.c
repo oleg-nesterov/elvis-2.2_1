@@ -342,6 +342,11 @@ RESULT v_delchar(win, vinf)
 	else
 	{
 		end = markoffset((*win->md->move)(win, win->state->cursor, 0, INFINITY, ElvTrue));
+if (1 || (win->state->flags & ELVIS_ONCE)) {
+	long lim = o_bufchars(markbuffer(win->state->cursor)) - 1;
+	if ((end += 2) > lim) end = lim;
+	if (front > 0) --front;
+} else
 		if (scanchar(win->state->cursor) != '\n')
 			end++;
 	}
