@@ -1242,6 +1242,7 @@ static MARK image(w, line, info, draw)
 		}
 		else if (*cp < ' ' || *cp == 127)
 		{
+			CHAR t;
 			/* any control character ends any symbol */
 			if (sinfo->token == KEYWORD || sinfo->token == FUNCTION
 			   || sinfo->token == VARIABLE || sinfo->token == OTHER
@@ -1252,9 +1253,17 @@ static MARK image(w, line, info, draw)
 
 			/* also ends indentation */
 			indent = ElvFalse;
-
+t = *cp;
+if (t == '\t') {
+	scandup(&up, &cp);
+	for (i = 1; scannext(&up) && (*up == ' ' || *up == '\t'); i++);
+	if (up && *up == '\n') up = NULL;
+	scanfree(&up);
+	if (!up && offset + i != markoffset(w->state->cursor))
+		t = 255;
+}
 			/* control characters */
-			col += dmnlistchars(*cp, offset, col, o_tabstop(markbuffer(line)), draw);
+			col += dmnlistchars(t, offset, col, o_tabstop(markbuffer(line)), draw);
 		}
 #ifdef FEATURE_LISTCHARS
 		else if (*cp == ' ')

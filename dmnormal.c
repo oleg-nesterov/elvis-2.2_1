@@ -135,6 +135,7 @@ int dmnlistchars(ch, offset, col, tabstop, draw)
 	  case '<':	string = precedes; length = lprecedes;	break;
 	  case '>':	string = extends; length = lextends;	break;
 	  case '\n':	string = eol; length = leol;		break;
+	  case 255:	ch = '\t';
 	  case ' ':	string = trail; length = ltrail;	break;
 	  case '\t':	string = tab; length = ltab;		break;
 	  case '\f':	string = ff; length = lff;		break;
