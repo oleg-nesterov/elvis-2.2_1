@@ -680,13 +680,13 @@ void tebuilddef(buf)
 	if (!o_show)
 		return;
 	for (src = o_show; src && *src; src++)
-		if (CHARncmp(src, "tag", 3))
+		if (!CHARncmp(src, "tag", 3))
 			break;
 	if (!*src)
 		return;
 
 	/* if this buffer contains no file, then do nothing */
-	if (!o_filename(buf))
+	if (!o_filename(buf) || o_internal(buf))
 		return;
 
 	/* Scan the "tags" file.  Note that we're using the lower-level
