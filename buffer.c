@@ -1731,13 +1731,13 @@ BUFFER bufload(bufname, filename, reload)
 	 */
 	if (!o_internal(buf))
 	{
+		/* make the buffer available to :set */
+		bufoptions(buf);
+
 #ifdef FEATURE_CALC /* since it isn't real useful without :if */
 		initbuf = buffind(toCHAR(BEFOREREAD_BUF));
 		if (initbuf)
 		{
-			/* make the buffer available to :set */
-			bufoptions(buf);
-
 			/* execute the script */
 # ifdef FEATURE_MISC
 			locals = optlocal(NULL);
