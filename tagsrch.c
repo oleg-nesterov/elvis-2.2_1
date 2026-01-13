@@ -43,7 +43,7 @@ typedef struct name_s
 
 
 #if USE_PROTOTYPES
-static name_t *addrestrict(char *nametext, char *valuetext, _char_ oper);
+name_t *addrestrict(char *nametext, char *valuetext, _char_ oper);
 static long likelyhood(TAG *tag, name_t *head, name_t *map[]);
 static name_t *age(name_t *head);
 static ELVBOOL chkrestrict(TAG *tag);
@@ -77,7 +77,7 @@ static ELVBOOL	fulllength;
  * returns a pointer to the name_t record.  It chooses which list to update
  * based on the operator.
  */
-static name_t *addrestrict(nametext, valuetext, oper)
+name_t *addrestrict(nametext, valuetext, oper)
 	char	*nametext;	/* text form of restrictive name */
 	char	*valuetext;	/* text form of possible value, or NULL */
 	_char_	oper;		/* one of {= : + -} from command line */

@@ -35,6 +35,7 @@ void tesametag()
 		sametag = ElvTrue;
 }
 
+void* addrestrict(const char* key, const char* val, int op);
 /* Locate a tag.  Return the tag if it exists, or NULL if there is none.
  * Also, update the tag history for successful or unsuccessful searches.
  */
@@ -159,9 +160,7 @@ TAG *tetag(select)
 
 		/* Wipe out the set of restrictions */
 		tsreset();
-		tmp = tochar8(calculate(toCHAR("file:+(filename)"),NULL, CALC_MSG));
-		assert(tmp);
-		tsparse(tmp);
+		addrestrict("tagfile", o_filename(bufdefault), '+');
 
 		/* evaluate the tagprg string with $1 set to the args */
 		args[0] = select;
@@ -194,9 +193,7 @@ TAG *tetag(select)
 		/* Build a new set of restrictions */
 		tsreset();
 		tsparse(tochar8(select));
-		tmp = tochar8(calculate(toCHAR("file:+(filename)"),NULL, CALC_MSG));
-		assert(tmp);
-		tsparse(tmp);
+		addrestrict("tagfile", o_filename(bufdefault), '+');
 
 		/* locate the first set of tags */
 		for (tmp = iopath(tochar8(o_tags), "tags", ElvTrue);
