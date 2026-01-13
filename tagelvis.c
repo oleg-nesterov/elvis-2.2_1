@@ -653,25 +653,13 @@ spell_t *telibrary(tagfile, dict, ignorecase, prefix)
 void tebuilddef(buf)
 	BUFFER	buf;
 {
-   /* for building the new tagdef array */
+	CHAR	tagline[512];	/* input buffer */
 	TEDEF	*tagdef;	/* the new tagdef array */
 	TEDEF	*bigger;	/* used while enlarging tagdef */
 	int	allocated;	/* number of items allocated for tagdef */
 	int	ntagdefs;	/* number of items in tagdef */
-   /* for scanning the tags file... */
-	CHAR	tagline[1000];	/* input buffer */
-	ELVBOOL	allnext;	/* does tagline[] contain the whole next line?*/
-	int	bytes;		/* number of bytes in tagline */
-	CHAR	*src, *dst;	/* for manipulating tagline[] */
-	TAG	*tag;		/* a tag parsed from tagline[] */
-    /* for locating a tag defintion within this buffer */
-	EXINFO	xinfb;		/* dummy ex command, for parsing tag address */
-	ELVBOOL	wasmagic;	/* stores the normal value of o_magic */
-	ELVBOOL wassaveregexp;	/* stores the normal value of o_saveregexp */
 	ELVBOOL	wasmsghide;	/* stores the msghide() flag */
-	CHAR	*cp;		/* for scanning the line */
-	long	offset;		/* offset of the tag within this buffer */
-	int	i;
+	FILE*	file;
 
 	if (buf->ntagdefs)
 		return;
@@ -681,122 +669,56 @@ void tebuilddef(buf)
 	if (!o_filename(buf) || o_internal(buf) || o_newfile(buf))
 		return;
 
-	/* Scan the "tags" file.  Note that we're using the lower-level
-	 * tag reading functions for a couple of reasons: speed of course,
-	 * but also because we don't want to clobber any existing tag list.
-	 * That's important because tebuilddef() will be called whenever
-	 * :tag causes a file to be loaded, and we want to keep the remainder
-	 * of that tag list in case we just loaded the wrong one.
-	 */
-
-	/* If there is no tags file, then do nothing.  This check is
-	 * necessary because the ioopen() function displays an error
-	 * message when the file it's trying to read doesn't exist.
-	 */
-	if (dirperm("tags") == DIR_NEW)
+	if (!(file = fopen("tags", "r")))
 		return;
 
-	/* open the file */
-	if (!ioopen("tags", 'r', ElvFalse, ElvFalse, 't'))
-		return;
-
-	/* For each line from the tags file */
+	wasmsghide = msghide(ElvTrue);
 	ntagdefs = allocated = 0;
 	tagdef = NULL;
-	wasmsghide = msghide(ElvTrue);
-	bytes = ioread(tagline, QTY(tagline) - 1);
-	while (bytes > 5) /* shortest possible legal tag line */
-	{
-		/* find the end of this line */
-		for (src = tagline; src < &tagline[bytes] && *src != '\n'; src++)
-		{
-		}
 
-		/* parse it */
-		*src = '\0';
-		tag = tagparse(tochar8(tagline));
-		if (!tag)
+	while (fgets(tagline, sizeof(tagline), file))
+	{
+		TAG*	tag;
+		long	offset;
+		int	i;
+
+		if (!(tag = tagparse(tochar8(tagline))))
 			break;
 
 		/* if for this file, and its definition isn't indented... */
-		if (!strcmp(tag->TAGFILE, tochar8(o_filename(buf)))
-		 && (elvdigit(tag->TAGADDR[0]) || !elvspace(tag->TAGADDR[2])))
+		if (strcmp(tag->TAGFILE, tochar8(o_filename(buf))))
+			continue;
+
+		if (!(offset = atol(tag->TAGADDR)))
+			continue;
+
+		offset = lowline(bufbufinfo(buf), offset);
+
+		/* enlarge tagdef[] if necessary */
+		if (ntagdefs + 1 > allocated)
 		{
-			/* if the tag has a "ln" attribute, start searching
-			 * there -- saves *a lot* of time.
-			 */
-			memset((char *)&xinfb, 0, sizeof xinfb);
-			(void)marktmp(xinfb.defaddr, buf, 0);
-			for (i = 3; i < MAXATTR && tagattrname[i] && strcmp(tagattrname[i], "ln"); i++)
+			allocated += 50;
+			bigger = (TEDEF *)safealloc(allocated, sizeof(TEDEF));
+			if (tagdef)
 			{
+				memcpy(bigger, tagdef, ntagdefs * sizeof(TEDEF));
+				safefree(tagdef);
 			}
-			if (i < MAXATTR && tag->attr[i] && (offset = atol(tag->attr[i])) > 1L)
-				(void)marksetline(&xinfb.defaddr, offset - 1);
-
-			/* locate the tag's definition within this buffer */
-			scanstring(&cp, toCHAR(tag->TAGADDR));
-			wasmagic = o_magic;
-			o_magic = ElvFalse;
-			wassaveregexp = o_saveregexp;
-			o_saveregexp = ElvFalse;
-			if (!exparseaddress(&cp, &xinfb))
-			{
-				scanfree(&cp);
-				o_magic = wasmagic;
-				o_saveregexp = wassaveregexp;
-				goto NotFound;
-			}
-			scanfree(&cp);
-			o_magic = wasmagic;
-			o_saveregexp = wassaveregexp;
-			offset = lowline(bufbufinfo(buf), xinfb.to);
-			exfree(&xinfb);
-
-			/* enlarge tagdef[] if necessary */
-			if (ntagdefs + 1 > allocated)
-			{
-				allocated += 50;
-				bigger = (TEDEF *)safealloc(allocated, sizeof(TEDEF));
-				if (tagdef)
-				{
-					memcpy(bigger, tagdef, ntagdefs * sizeof(TEDEF));
-					safefree(tagdef);
-				}
-				tagdef = bigger;
-			}
-
-			/* insert this tag into the array, sorted by offset */
-			for (i = ntagdefs;
-			     i > 0 && markoffset(tagdef[i - 1].where) > offset;
-			     i--)
-			{
-					tagdef[i] = tagdef[i - 1];
-			}
-			tagdef[i].where = markalloc(buf, offset);
-			tagdef[i].label = NULL;
-			buildstr(&tagdef[i].label, tag->TAGNAME);
-			ntagdefs++;
+			tagdef = bigger;
 		}
-NotFound:
 
-		/* delete this line from tagline[] */
-		for (dst = tagline, src++, allnext = ElvFalse; src < &tagline[bytes]; )
-		{
-			if (*src == '\n')
-				allnext = ElvTrue;
-			*dst++ = *src++;
-		}
-		bytes = (int)(dst - tagline);
+		/* insert this tag into the array, sorted by offset */
+		for (i = ntagdefs;
+		     i > 0 && markoffset(tagdef[i - 1].where) > offset;
+		     i--)
+			tagdef[i] = tagdef[i - 1];
 
-		/* if the next line is incomplete, read some more text
-		 * from the tags file.
-		 */
-		if (!allnext)
-		{
-			bytes += ioread(dst, (int)QTY(tagline) - bytes - 1);
-		}
+		tagdef[i].where = markalloc(buf, offset);
+		tagdef[i].label = NULL;
+		buildstr(&tagdef[i].label, tag->TAGNAME);
+		ntagdefs++;
 	}
-	(void)ioclose();
+	fclose(file);
 	msghide(wasmsghide);
 
 	/* store the list */
