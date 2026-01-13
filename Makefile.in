@@ -278,7 +278,7 @@ guignome/elvisCorba.h: guignome/elvisCorba-common.c
 # Handy commands
 
 clean: clean.$(OS)
-	$(RM) $(ALL)
+	$(RM) $(ALL) *$(OBJ) Makefile config.h config.stat doc/elvfmt.man ctags fmt
 
 clean.unix:
 	$(RM) *$(OBJ)
