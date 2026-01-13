@@ -90,7 +90,7 @@ vikeys[] =
 /* ^Q  not defined	 */	{ NULL,		WHEN_NEVER,			TWEAK_NONE			},
 /* ^R  redo change	 */	{ v_undo,	WHEN_ONCE_OPEN|WHEN_EMPTY,	TWEAK_NONE			},
 /* ^S  not defined	 */	{ NULL,		WHEN_NEVER,			TWEAK_NONE			},
-/* ^T  pop tagstack	 */	{ v_tag,	WHEN_OPEN|WHEN_EMPTY,		TWEAK_NONE			},
+/* ^T  pop tagstack	 */	{ v_tag,	WHEN_ONCE_OPEN|WHEN_EMPTY,	TWEAK_NONE			},
 /* ^U  scroll up 1/2page */	{ m_scroll,	WHEN_SEL_ONCE_OPEN,		TWEAK_FIXCOL			},
 /* ^V  start visible	 */	{ v_visible,	WHEN_SEL_ONCE,			TWEAK_LINE			},
 /* ^W  window operations */	{ v_window,	WHEN_SEL_ONCE_OPEN_HIST|WHEN_EMPTY,TWEAK_NONE			},

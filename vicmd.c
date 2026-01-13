@@ -636,7 +636,7 @@ RESULT v_tag(win, vinf)
 
 	/* the ^T command is easy... */
 	if (vinf->command == ELVCTRL('T'))
-		return exstring(win, toCHAR("pop"), NULL);
+		return exstring(win, toCHAR("pop!"), NULL);
 
 	/* get the tag name */
 	tagname = (*win->md->tagatcursor)(win, win->cursor);
@@ -644,9 +644,9 @@ RESULT v_tag(win, vinf)
 
 	/* build the command.  Use "stag" for ^W[ and "tag" for ^[ */
 	cmd = NULL;
-	if (vinf->command == ELVCTRL('W'))
-		buildCHAR(&cmd, 's');
-	for (scan = toCHAR("tag "); *scan; scan++)
+	scan = vinf->command == ELVCTRL('W')
+		? "stag " : "tag! ";
+	for (; *scan; scan++)
 		buildCHAR(&cmd, *scan);
 	for (scan = tagname; *scan; scan++)
 	{

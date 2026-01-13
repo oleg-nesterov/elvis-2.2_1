@@ -476,7 +476,7 @@ RESULT	ex_edit(xinf)
 		 && o_modified(oldbuf))
 		{
 			if (xinf->bang)
-				o_modified(oldbuf) = ElvFalse;
+				;//o_modified(oldbuf) = ElvFalse;
 			else if (!o_autowrite || !bufsave(oldbuf, ElvFalse, ElvFalse))
 			{
 				msg(MSG_ERROR, "[S]$1 modified, not saved", o_filename(oldbuf) ? o_filename(oldbuf) : o_bufname(oldbuf));
