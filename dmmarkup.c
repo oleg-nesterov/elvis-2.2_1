@@ -1654,7 +1654,7 @@ static MARK htmltagload(tagname, from)
 		}
 		scanfree(&p);
 	}
-	else if (separator == '?')
+	else if (separator == '?' && *anchorname)
 	{
 		/* convert address from URL-encoded form to plain text */
 		addr = NULL;
