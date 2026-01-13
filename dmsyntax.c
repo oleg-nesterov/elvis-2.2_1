@@ -1252,7 +1252,8 @@ static MARK image(w, line, info, draw)
 			}
 
 			/* also ends indentation */
-			indent = ElvFalse;
+			if (*cp != '\t')
+				indent = ElvFalse;
 t = *cp;
 if (t == '\t') {
 	scandup(&up, &cp);
