@@ -1411,6 +1411,22 @@ static void cursorshape(shape)
 	}
 }
 
+static int ck_redraw(void)
+{
+	BUFFER buf;
+
+	buf = winofgw((GUIWIN*)current)->di->curbuf;
+	if (!buf || buf->ntagdefs)
+		return 0;
+
+	if (!o_show || !strstr(o_show, "tag"))
+		return 0;
+
+	tebuilddef(buf);
+
+	return 1;
+}
+
 /* Repeatedly get events (keystrokes), and call elvis' event functions */
 static void loop()
 {
@@ -1463,6 +1479,8 @@ static void loop()
 
 		/* read events */
 		ttyflush();
+		if (ck_redraw())
+			continue;
 		len = ttyread(buf, sizeof buf, timeout);
 
 		/* process keystroke data */
