@@ -1490,9 +1490,12 @@ static MARK htmltagload(tagname, from)
 
 	/* if protocol is "file:", OR "http:" without a host, then skip that. */
 	hasprotocol = ElvFalse;
-	if ((!CHARncmp(tagname, "file:", 5))
-	  || (!CHARncmp(tagname, "http:", 5) && (tagname[5] != '/' || tagname[6] != '/')))
+	if (!CHARncmp(tagname, "http:", 5) && (tagname[5] != '/' || tagname[6] != '/'))
 		tagname += 5;
+	else if (!CHARncmp(tagname, "file:", 5)) {
+		tagname += 5;
+		hasprotocol = ElvTrue;
+	}
 	else if (elvalnum(tagname[0]) && elvalnum(tagname[1]) && CHARchr(tagname, ':'))
 	{
 		for (i = 2; elvalnum(tagname[i]); i++)
