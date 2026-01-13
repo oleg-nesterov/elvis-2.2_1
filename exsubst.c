@@ -758,9 +758,11 @@ RESULT	ex_substitute(xinf)
 	else if (subst.chline >= o_report)
 		msg(MSG_INFO, "[dd]$1 substitutions on $2 lines", subst.chsub, subst.chline);
 
+	if (subst.chsub <= 0)
+		return RESULT_ERROR;
+
 	/* leave the cursor at the location of the last change */
-	if (subst.chsub > 0)
-	{
+	if (buf == markbuffer(xinf->window->cursor)) {
 		xinf->newcurs = markalloc(markbuffer(xinf->window->cursor), subst.cursoff);
 
 		/* try to avoid leaving cursor on a newline */
@@ -770,7 +772,7 @@ RESULT	ex_substitute(xinf)
 			if (scanchar(xinf->newcurs) == '\n')
 				markaddoffset(xinf->newcurs, 1L);
 		}
-		return RESULT_COMPLETE;
 	}
-	return RESULT_ERROR;
+
+	return RESULT_COMPLETE;
 }
