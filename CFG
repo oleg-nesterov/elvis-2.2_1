@@ -1,0 +1,27 @@
+#!/bin/sh
+
+die() { echo >&2 -e "\aERR!! $*"; exit -1; }
+
+# configuire can't find libtermcap.a
+# and uses curses, so --libs=-ltermcap
+
+# NOTE:
+# --verbose
+
+ROOT=/usr/local/elvis-2.2_1
+
+CC='gcc -g -O2 -Wno-old-style-definition' 	\
+./configure 					\
+	--bindir=$ROOT/bin			\
+	--datadir=$ROOT/lib --docdir=$ROOT/doc	\
+	--libs=-ltermcap			\
+	--with-x=no				\
+	"$@" || die "configure FAILED!"
+
+cat <<EOF >> ./config.h
+// ----------------------------------------------
+#undef	FEATURE_RCSID
+#define	FEATURE_RAM
+#undef	OSLIBPATH
+#define	OSLIBPATH	"~/.elvis:$ROOT/lib:$ROOT/doc"
+EOF
