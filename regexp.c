@@ -1717,9 +1717,7 @@ TryAgain:
 			 * number of letters in those two chars.
 			 */
 			ch = (**here=='_' || elvalnum(**here)) ? 1 : 0;
-			if (bol || !*here || markoffset(scanmark(&*here)) == markoffset(str))
-				ch = ' ';
-			else
+			if (!bol || (*here && markoffset(scanmark(&*here))) != markoffset(str))
 			{
 				scanprev(&*here);
 				ch += (**here=='_' || elvalnum(**here)) ? 1 : 0;
@@ -1803,6 +1801,7 @@ TryAgain:
 			if (match1(re, **here, token) != 0)
 				goto Failure;
 			scannext(here);
+			bol = ElvFalse;
 		}
 	}
 
