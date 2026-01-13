@@ -615,6 +615,7 @@ RESULT m_mark(win, vinf)
 /* This function implements the whitespace-delimited word movement commands:
  * <Shift-W>, <Shift-B>, and <Shift-E>.
  */
+#define	W_SPACE(c) (!elvalnum(c))
 RESULT m_bigword(win, vinf)
 	WINDOW	win;	/* window where command was typed */
 	VIINFO	*vinf;	/* information about the command */
@@ -653,7 +654,7 @@ RESULT m_bigword(win, vinf)
 
 	  default:
 		backward = ElvFalse;
-		inword = (ELVBOOL)!elvspace(*cp);
+		inword = (ELVBOOL)!W_SPACE(*cp);
 		if (vinf->oper == 'c')
 		{
 			/* "cW" acts like "cE", pretty much */
@@ -705,7 +706,7 @@ RESULT m_bigword(win, vinf)
 		{
 			scanprev(&cp);
 			assert(cp != NULL);
-			if (elvspace(*cp))
+			if (W_SPACE(*cp))
 			{
 				if (inword)
 				{
@@ -736,7 +737,7 @@ RESULT m_bigword(win, vinf)
 		{
 			scannext(&cp);
 			assert(cp != NULL);
-			if (elvspace(*cp))
+			if (W_SPACE(*cp))
 			{
 				if (vinf->oper && *cp == '\n' && count == 1)
 				{
