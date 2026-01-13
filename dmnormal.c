@@ -102,7 +102,7 @@ int dmnlistchars(ch, offset, col, tabstop, draw)
 	CHAR	caret[3];
 	CHAR	*string = NULL;
 	int	length, width, i;
-	char	font;
+	char	font = 0;
 #ifdef FEATURE_LISTCHARS
 	/* These static pointers are either NULL, or point to a location in
 	 * the value of the "listchars" option.
@@ -154,6 +154,7 @@ int dmnlistchars(ch, offset, col, tabstop, draw)
 #ifdef FEATURE_LISTCHARS
 		  case '<':
 		  case '>':	string = caret; length = 0;		break;
+		  case '\t':	font = COLOR_FONT_NORMAL;
 		  case ' ':	string = space; length = 1;		break;
 		  case '\n':	string = caret; length = 0;		break;
 #else
@@ -183,7 +184,9 @@ int dmnlistchars(ch, offset, col, tabstop, draw)
 	}
 
 	/* choose a font */
-	if (ch == '\n')
+	if (font)
+		;
+	else if (ch == '\n')
 		font = COLOR_FONT_NONTEXT;
 #ifdef FEATURE_LISTCHARS
 	else if (ch == '<' || ch == '>')
