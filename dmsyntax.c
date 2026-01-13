@@ -1347,6 +1347,7 @@ if (t == '\t') {
 			/* is it a keyword? */
 			scandup(&up, &cp);
 			if (sinfo->token == PUNCT
+				&& !(expectprepq && *cp == sinfo->pqbegin)
 			 && (kp = scankeyword(&up, col + 1, indent)) != NULL)
 			{
 				/* It's a keyword.  Is it a comment keyword? */
