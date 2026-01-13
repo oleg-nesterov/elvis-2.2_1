@@ -1909,11 +1909,6 @@ BUFFER bufload(bufname, filename, reload)
 #endif
 	}
 
-#ifdef FEATURE_SHOWTAG
-	/* load the tag definitions for this file */
-	tebuilddef(buf);
-#endif
-
 	/* set the initial cursor offset to 0 */
 	buf->docursor = 0L;
 #ifdef FEATURE_PERSIST

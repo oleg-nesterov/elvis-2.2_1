@@ -673,20 +673,12 @@ void tebuilddef(buf)
 	long	offset;		/* offset of the tag within this buffer */
 	int	i;
 
-	/* Destroy the old list, if any */
-	tefreedef(buf);
-
-	/* if the show option doesn't contain "tag", then do nothing more */
-	if (!o_show)
+	if (buf->ntagdefs)
 		return;
-	for (src = o_show; src && *src; src++)
-		if (!CHARncmp(src, "tag", 3))
-			break;
-	if (!*src)
-		return;
+	buf->ntagdefs = -1;
 
 	/* if this buffer contains no file, then do nothing */
-	if (!o_filename(buf) || o_internal(buf))
+	if (!o_filename(buf) || o_internal(buf) || o_newfile(buf))
 		return;
 
 	/* Scan the "tags" file.  Note that we're using the lower-level
@@ -809,7 +801,8 @@ NotFound:
 
 	/* store the list */
 	buf->tagdef = tagdef;
-	buf->ntagdefs = ntagdefs;
+	if (ntagdefs)
+		buf->ntagdefs = ntagdefs;
 	safeinspect();
 }
 
@@ -844,11 +837,11 @@ CHAR *telabel(cursor)
 {
 	int	i;
  static	CHAR	noinfo[1];
-	TEDEF	*tagdef = markbuffer(cursor)->tagdef;
+	TEDEF	*tagdef;
 
-	/* if buffer has no tags, then return no info */
-	if (!tagdef)
-		return noinfo;
+	tebuilddef(markbuffer(cursor));
+
+	tagdef = markbuffer(cursor)->tagdef;
 
 	/* search for this MARK in the list */
 	for (i = 0; i < markbuffer(cursor)->ntagdefs; i++)
