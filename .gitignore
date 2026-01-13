@@ -1,0 +1,17 @@
+*~
+*.o
+
+tags
+cscope.out
+semind.sqlite*
+
+Makefile
+config.h
+config.stat
+ctags
+doc/elvfmt.man
+elvfmt
+elvis
+elvtags
+fmt
+ref
