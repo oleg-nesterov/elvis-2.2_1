@@ -1,0 +1,23 @@
+#!/usr/bin/sh
+
+SRC='
+	autocmd.c buffer.c calc.c color.c cut.c descr.c digraph.c display.c
+	dmhex.c dmmarkup.c dmnormal.c dmsyntax.c draw.c event.c exaction.c ex.c
+	exconfig.c exedit.c exmake.c exsubst.c fold.c ftp.c gui.c guicurs.c
+	guiopen.c guitcap.c http.c input.c io.c lowbuf.c lp.c lpescape.c
+	lpovrtyp.c lpps.c main.c map.c mark.c message.c misc.c more.c move.c
+	need.c operator.c optglob.c options.c osunix/osblock.c osunix/osdir.c
+	osunix/osnet.c osunix/osprg.c osunix/ostext.c osunix/tcaphelp.c regexp.c
+	region.c regsub.c safe.c scan.c search.c session.c spell.c state.c tag.c
+	tagelvis.c tagsrch.c tinytcap.c url.c vi.c vicmd.c window.c
+'
+
+ctags  -n  $SRC *.h osunix/*.h
+cscope -bk $SRC *.h osunix/*.h
+
+rm -f ./semind.sqlite*
+
+for f in $SRC; do
+	semind add -ftabstop=8 --param=dissect-show-compiled -Iosunix -I. \
+		   -Wno-old-style-definition -Wno-strict-prototypes $f
+done
