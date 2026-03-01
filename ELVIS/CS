@@ -1,0 +1,84 @@
+#!/bin/bash
+
+INC_I='-I include -I include/uapi -I arch/x86/include -I arch/x86/include/uapi
+	-I arch/x86/include/generated -I arch/x86/include/generated/uapi
+	-I include/generated
+'
+
+SRC_Y='
+	arch/x86/{kernel/*.c,kernel/{cpu,fpu,kprobes},entry,mm,lib,vdso,ia32,events}
+
+	kernel mm io_uring init block ipc lib security/*.c
+	fs/{*.c,proc,ramfs,debugfs,hugetlbfs,kernfs}
+	net/{,{core,ethernet,ipv4,packet,unix,netlink}/}*.c
+
+drivers/vhost
+	drivers/block/brd.c
+	drivers/tty/*.c
+	drivers/{base,char/{mem,raw,*tty*}.c}
+	drivers/net/{Space,loopback}.c
+
+virt/kvm arch/x86/kvm/
+'
+
+SRC_N='
+	{acpi,nommu}.*\\.c
+'
+
+INC_N='
+	/acpi\b
+	stdarg.h stdio.h stdlib.h inttypes.h sys/types.h
+'
+
+ASM_Y='
+	-track
+	-DCONFIG_SMP -DCONFIG_PREEMPT -DCONFIG_X86_64
+	-DCONFIG_X86_LOCAL_APIC -DCONFIG_X86_MCE
+	-DCONFIG_FUNCTION_TRACER -DCONFIG_DYNAMIC_FTRACE
+
+	arch/x86/kernel/*.S arch/x86/lib/*.S arch/x86/entry/*.S arch/x86/entry/vdso/*.S
+	arch/x86/ia32/*.S
+'
+
+O_TAG='
+	-I __initdata,__exitdata,__read_mostly,__acquires+,__releases+,__attribute__+,__aligned+
+	-I ____cacheline_aligned,____cacheline_aligned_in_smp,____cacheline_internodealigned_in_smp
+	-I EXPORT_SYMBOL+,EXPORT_SYMBOL_GPL+,EXPORT_TRACEPOINT_SYMBOL+,EXPORT_TRACEPOINT_SYMBOL_GPL+
+
+	-I LIST_HEAD=static,DECLARE_WORK=static,DEFINE_TIMER=static
+	-I DEFINE_SPINLOCK=static,DEFINE_MUTEX=static,DEFINE_RT_MUTEX=static
+
+	--regex-c=/\bDEFINE_PER_CPU([^,]*),\s*(\w+)/\2/v/
+
+	--regex-c=/SYSCALL_DEFINE[[:digit:]]?\(([^,)]*).*/sys_\1/f/
+	--regex-c=/COMPAT_SYSCALL_DEFINE[[:digit:]]?\(([^,)]*).*/compat_sys_\1/f/
+	--regex-c=/ARCH_COMPAT_SYSCALL_DEFINE[[:digit:]]?\(([^,)]*).*/sys32_\1/f/
+'
+
+#-----------------------------------------------------------------------------
+PATH=$PATH:/usr/local/ELVIS/BIN
+__ASM__=__ASM__.c
+
+
+die() { echo >&2 -e "\aERR!! $*"; exit -1; }
+
+
+echo -e "\nMAKE: $__ASM__ --------------"
+eval asmtag $INC_I $ASM_Y >| $__ASM__ || die "asmtag failed."
+
+
+SRC_N=$(perl -le 'print "^" . join "|", map "($_)", @ARGV' \
+		$(eval echo -- $SRC_N))
+
+FILES=$(eval find $__ASM__ $SRC_Y -name '\*.c' |
+	perl -ne "print unless m'$SRC_N'")
+
+echo -e "\nMAKE: includes ---------------"
+FILES=$(princ $INC_I -R "$INC_N" $FILES)
+
+echo -e "\nMAKE: tags -------------------"
+ctags -n --line-directives=yes $O_TAG $FILES || die "ctags failed."
+
+echo -e "\nMAKE: cscope -----------------"
+cscope	-K __acquires,__releases,__must_hold,__aligned	\
+	-bku $FILES || die "cscope failed."

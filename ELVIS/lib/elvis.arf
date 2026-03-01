@@ -1,0 +1,12 @@
+lo nosre
+le time = time(filename)
+if !(up && bd)
+	then le bd = knownsyntax(file)
+if !bd
+	then try 1s'^#!\s*\S*/([^\s/]+)'set bd=\1'x
+if !bd && !up && (fileeol(file))="binary"
+	then set bd=hex
+if !bd || bd="hex" || bd="html" || bd="man" || bd="tex"
+	else let bd="syntax" bd
+if ml && bl > 0
+	then eval 1,(mls<bl?mls:bl)s/\b\(ex|vi\):\(.*\):/\2/x

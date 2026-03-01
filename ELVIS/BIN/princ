@@ -1,0 +1,47 @@
+#!/usr/bin/perl -w
+use strict;
+
+sub usage
+{
+	die "ERR!! usage.\n";
+}
+
+my (@INC, $REJ);
+
+while(@ARGV && ord $ARGV[0] == ord '-')
+{
+	my $o = substr shift, 1;
+
+	if ($o eq '-') {
+		last;
+	} elsif ($o eq 'I') {
+		push @INC, (shift || usage) . '/';
+	} elsif ($o eq 'R') {
+		$REJ = join '|', map "($_)",
+			split ' ', shift || usage;
+	} else {
+		usage;
+	}
+}
+
+$\ = "\n";
+for (my %SEEN; <>;)
+{
+	$. = 0, print $ARGV if eof;
+	my ($str, $inc) = /^\s*#\s*include\s*([<"]([^">]+).)/
+		or next;
+
+	my @inc = @INC;
+	unshift @inc, $ARGV =~ /(.*?)[^\/]+\z/
+		if ord $str == ord '"';
+
+	my $file; -f and $file = $_, last
+		for map $_.$inc, @inc;
+
+	my $seen = $file || $inc[0].$inc;
+	next if $SEEN{$seen}++
+		or $REJ && $seen =~ /$REJ/o;
+
+	$file ? push @ARGV, $file
+		: warn "!$ARGV:$. -> $str\n";
+}

@@ -1,0 +1,405 @@
+#!/usr/bin/perl -w
+use strict;
+
+#print "$_\n" for '<pre>', @ARGV; exit;
+
+my $E; sub E { chomp($E = "@_"); return; }
+sub PW { warn 'WARN! ', "@_" || $E, "\n"; return; }
+sub PE { warn 'ERR!! ', "@_" || $E, "\n"; return; }
+
+sub __check
+{
+	my ($r, $s) = @_;
+
+	$s =~ $_ and return 0 for @{$r->[1]};
+	$s =~ $_ and return 1 for @{$r->[0]};
+
+	!@{$r->[0]};
+}
+
+my $R_A = '(?:(\d+),)?(\d+)';
+sub parse_chunk
+{
+	my ($fd, $opt) = @_;
+	my ($chk_d, $chk_t, $revers) = @$opt{qw(chk_d chk_t revers)};
+
+	my ($nr, @file);
+	while (<$fd>) {
+		ord == ord '@' ? ++$nr : last;
+
+		my $e = "@ $.:";
+		my @addr = /^@@\s*\-$R_A\s+\+$R_A\s*@@\s*(.*)/o
+			or return E "$e syntax: $_";
+
+		$addr[4] =~ s/\s+/ /g;
+		defined or $_=1 for @addr[0,2];
+		my ($o,$n, $diff) = @addr[1,3];
+
+		while (<$fd>)
+		{
+			$diff .= $_;
+			return E "$e diff $.: $_"
+				unless /^[-+ ]/;
+			--$o unless ord == ord '+';
+			--$n unless ord == ord '-';
+			last if $o <= 0 && $n <= 0;
+		}
+		return E "$e size $.: $o $n"
+			if $o || $n;
+
+		if ($revers) {
+			@addr = @addr[2,3,0,1,4];
+			$diff =~ s/^\-/./gm;
+			$diff =~ s/^\+/-/gm;
+			$diff =~ s/^\./+/gm;
+		}
+
+		next if $chk_d && $chk_d > 0 == not
+			abs $chk_d & (!$addr[2]<<0 | !$addr[0]<<1);
+
+		next if $chk_t && !__check $chk_t, $diff;
+
+		push @file, [\@addr, $diff];
+	}
+
+	$nr ? \@file : E 'empty';
+}
+
+sub parse_patch
+{
+	my ($patch, $opt) = @_;
+	my ($p_del, $p_add, $chk_f, $cnt_f, $c_head, $c_body)
+		= @$opt{qw(p_del p_add chk_f cnt_f c_head c_body)};
+
+	my $open = $patch;
+	$open = "bzip2 -dc '$open' |" if $patch =~ /\.bz2\z/;
+	$open = "gzip  -dc '$open' |" if $patch =~ /\.gz\z/;
+	open my $fd, $open or return E "$open open: $!.\n";
+
+	my ($nr, $desc, @diff, @comm);
+
+	for (my $pl = <$fd>, my $er; <$fd>; $pl = $_)
+	{
+		if (my ($file) = /^\+{3}\s+(\S+)/ and $pl =~ /^\-{3}\s+(\S+)/)
+		{
+			++$nr; $file = $1 if $file eq '/dev/null';
+
+			pop @comm while @comm and
+				$comm[-1] =~ /^(?:diff\s|[iI]ndex:?\s|=+$)/;
+			my $comm = join '', splice @comm;
+			$comm =~ s/^\s*\n//;
+			$comm =~ s/\s+\z/\n/;
+
+			($desc, $c_head, $comm) = $comm
+				if $c_head;
+
+			my ($ln, $diff) = $.;
+			($er = !($diff = parse_chunk $fd, $opt))
+				? PE $diff = "$patch: $file $ln: $E"
+				: @$diff || next;
+
+			$file =~ s/$p_del//  if $p_del;
+			$file = $p_add.$file if $p_add;
+
+			next if $chk_f && !__check $chk_f, $file;
+
+			push @diff, [$file, $comm, $diff];
+			last unless --$cnt_f;
+		}
+		elsif ($c_head || $c_body && !$er) {
+			push @comm, $pl;
+		}
+	}
+
+	$nr ? ($desc, \@diff) : E "'$patch': empty.";
+}
+
+sub esc($)
+{
+	my $s = $_[0];
+	$s =~ s/&/&amp;/g; $s =~ s/</&lt;/g; $s;
+}
+
+sub hrend($)
+{
+	my $l = length $_[0];
+	&esc, $l ? ' ' : '-', '-' x (100 - $l);
+}
+
+my ($HREF, @PNUM);
+sub patch2url
+{
+	my ($file, $name, $pnum, $pos) = @_;
+	join '', '<a href="',
+		$pnum >= 0 && defined $PNUM[$pnum]
+			? "file:$PNUM[$pnum]"
+			: "patch://$HREF/$pnum/",
+		$file, $pos ? "?$pos" : '',
+		sprintf('">%-6s</a>', $name);
+}
+
+sub diff2html
+{
+	my ($diff, $opt) = @_;
+	my ($pnum, $w_head, $w_body) = @$opt{qw(pnum w_head w_body)};
+
+	my $head = my $body = '';
+
+	my $nr; for (@$diff) {
+		my ($file, $comm, $list) = @$_;
+
+		$head .= esc $comm if $comm;
+
+		unless ($w_body) {
+			$head .= "<a href=\"diff://$HREF/$pnum/$file\">$file</a>";
+		} else {
+			my $name = 'D'.$pnum.'_'.++$nr;
+			$head .= "<a href=#$name>$file</a>" if $w_head;
+			$body .= $_ for "<a name=$name></a><b>",
+				'*' x 12, ' ', hrend "$pnum $file", "</b>\n";
+		}
+
+		unless (ref $list) {
+			my $e = '<b>ERR!!</b> '.esc($list)."\n";
+			$head .= '  ', $head .= $e if $w_head;
+			$body .= $e if $w_body;
+			next;
+		}
+
+		my $pp = sub {
+			my ($p, $o, $n) = @_;
+			($o ? patch2url $file, "-$o", $pnum-1, $p&&$o : '<b>NEW</b>   '),
+			($n ? patch2url $file, "+$n", $pnum-0, $p&&$n : '<b>DEL</b>   ');
+		};
+
+		my ($oc, $nc); for (@$list)
+		{
+			my ($a, $d) = @$_;
+
+			$oc += $a->[1]; $nc += $a->[3];
+
+			next unless $w_body;
+
+			$body .= $_ for $pp->(1, @$a[0,2]),
+				' <i>', hrend $a->[4], "</i>\n",
+				esc $d;
+		}
+
+		next unless $w_head;
+
+		$head .= $_ for
+			sprintf('%*d ', 64 - length $file, 0+@$list),
+			$pp->(0, $oc, $nc), "\n";
+	}
+
+	$head, $body;
+}
+
+sub diff
+{
+	my $LIST = my $HEAD = my $BODY = '';
+
+	for (@_) {
+		my ($patch, $opt) = @$_;
+		next if $opt->{hidden};
+
+		my $pnum = $opt->{pnum};
+		my ($desc, $diff) = parse_patch $patch, $opt
+			or $LIST .= "<b>$pnum ERR!!</b> $E\n",
+			next;
+
+		next unless @$diff;
+
+		my ($head, $body) = diff2html $diff, $opt
+			or die $E;
+
+		$desc &&= esc $desc;
+		s/\s*\|\z// || s`.*/``, $_ = "$pnum $_"
+			for $patch;
+		my $hr = join '', '<b>', '=' x 12, '</b> ',
+			hrend $patch, "\n";
+
+		if (@_ > 1) {
+			$LIST .= $desc if $desc;
+			$LIST .= "<a href=#P$pnum>$patch</a>\n";
+			$HEAD .= "<a name=P$pnum>$hr";
+			$BODY .= $hr if $body;
+		}
+		elsif (!$opt->{w_head}) {
+			$HEAD .= $hr;
+		}
+		elsif ($desc) {
+			$HEAD .= $desc;
+			$HEAD .= "\n";
+		}
+
+		$HEAD .= $head;
+		$HEAD .= "\n" if $head;
+		$BODY .= $body;
+	}
+
+	$LIST .= "\n" if $LIST;
+	print "<pre>\n", $LIST, $HEAD, $BODY
+		if $LIST || $HEAD || $BODY;
+}
+
+sub patch
+{
+	my ($file, $pnum) = splice @_, 0,2;
+
+	my $e = sub { print "ERR!! @_\n"; undef $file; };
+
+	my $from;
+	defined $PNUM[$_] and
+		$_ <= $pnum || !defined $from
+			? $from = $_ : last
+		for 0 .. $#PNUM;
+
+	-f ($file = $PNUM[$from] . $file)
+		or 0&&return $e->("'$file': $!.");
+
+	my ($run, @ix) = $from <= $pnum
+		? ('', $from .. $pnum-1)
+		: ('-R', reverse $pnum .. $from-1);
+
+	$run = "|patch $run >&2 -sup0 --no-backup-if-mismatch";
+	# FUCK!!! $tmp is not in /tmp/ because an absolute path leads to
+	# "Ignoring potentially dangerous file name" from /usr/bin/patch
+	my $rej = (my $tmp = "./__ep$<_$$") . '.rej';
+
+	my $ftmp; for (@_[@ix]) {
+		my ($patch, $opt) = @$_;
+
+		my $diff = parse_patch $patch, $opt
+			or $e->($E), last;
+		my $list = $diff->[0][2] || next;
+
+		my $_o = !$ftmp && '-o' . ($ftmp = $tmp);
+		open my $pipe, "$run $_o" or die "pipe: $!.\n";
+
+		print $pipe "--- $file\n+++ $file\n";
+		$file = $ftmp;
+
+		$e->($list), last unless ref $list;
+
+		for (@$list) {
+			printf $pipe "@@ -%d,%d +%d,%d @@ %s\n", @{$_->[0]};
+			print  $pipe $_->[1];
+		}
+
+		close $pipe;
+		$e->("$pnum -REJECTS-"), $file = $rej, last
+			if -e $rej;
+	}
+
+	if ($file) {
+		open my $fd, '<', $file;
+		print while sysread $fd, $_, 4096;
+	}
+	unlink $tmp, $rej if $ftmp;
+}
+
+
+sub usage
+{
+	die "ERR!! usage.\n";
+}
+
+sub __arg
+{
+	length || defined($_ = shift @ARGV)
+		or usage;
+}
+
+sub __dir
+{
+	(my $s = $_[0]) =~ s`/*\z`/`; $s;
+}
+
+my (%OPT, $FILE, @JOB) = map +($_,1),
+	qw(c_head c_body w_head w_body);
+
+sub __opt
+{
+	+{ (%OPT, pnum => 1+@JOB, @_) }
+}
+
+while (defined($_ = shift))
+{
+	if (s/^-a//) {
+		/\// ? $FILE : $HREF = $_;
+	}
+	elsif (s/^-p//) {
+		__arg;
+		/\D/ ? ($OPT{p_add} = $_ ne '-' && __dir $_)
+		     : ($OPT{p_del} = $_ && qr"^(?:[^/]*/+){$_}");
+	}
+	elsif (s/^([-+])d//) {
+		$OPT{chk_d} = int $1 . (
+			$_ eq '=' ? 0 :
+			$_ eq '-' ? 1 : $_ eq '+' ? 2 : $_ eq '' ? 3 :
+			usage);
+	}
+	elsif (s/^([-+])(\w?)\///) {
+		push @{$OPT{'chk_' . ($2||'f')}
+			[ord$1==ord'-' ? 1 : 0]}, qr/$_/;
+	}
+	elsif (/^[-+][cC]\z/) {
+		$OPT{ord chop == ord 'c' ? 'c_body' : 'c_head'}
+			= ord == ord '+';
+	}
+	elsif (/^[-+]b\z/) {
+		$OPT{w_body} = ord == ord'+';
+	}
+	else {
+		my @opt; for (;;) {
+			$_ eq '-h' ? push @opt, hidden => 1 :
+			$_ eq '-r' ? push @opt, revers => 1 :
+				last;
+			defined($_ = shift) or usage;
+		}
+
+		-e $_ or die "ERR!! '$_': $!.\n";
+		if (-d _) {
+			my $cd = __dir $_;
+			my $sd = $_ ne '.' && $cd;
+			defined (my $pd = $PNUM[@JOB]) or
+				$PNUM[@JOB] = $sd,
+				next;
+			push @PNUM, $sd;
+			length $pd or $pd = '.';
+			push @opt, (p_del => qr/^\Q$cd\E/, p_add => '');
+			$_ = "diff -rupN $pd $cd |";
+		}
+
+		push @JOB, [$_, __opt @opt];
+	}
+}
+
+@PNUM = '' unless @PNUM;
+
+open STDERR, '> /dev/tty';
+
+if ($FILE) {
+	$FILE =~ s`^/(\d+)/`` and
+		0 <= $1 && $1 <= @JOB
+		or usage;
+
+	my $pnum = 0+$1;
+
+	for (@JOB) {
+		my $opt = $_->[1];
+		delete @$opt{qw(w_head chk_d chk_t)};
+		$opt->{chk_f}[0][0] = qr/^\Q$FILE\E\z/;
+		$opt->{cnt_f} = $opt->{w_body} = 1;
+	}
+
+	unless ($HREF) {
+		patch $FILE, $pnum, @JOB;
+		exit;
+	}
+
+	@JOB = $JOB[$pnum - 1];
+}
+
+$HREF ||= '?'; diff @JOB;

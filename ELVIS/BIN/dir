@@ -1,0 +1,142 @@
+#!/usr/bin/perl -w
+use strict;
+
+my ($ROWS, $COLS) = do {
+	sysopen my $tty, '/dev/tty', 0;
+	ioctl $tty, 0x5413, my $win = pack 'S4'; # TIOCGWINSZ
+	unpack 'S2', $win;
+};
+
+my ($N_D, $N_F, $O_N, @O_REC) = (24, 24);
+my ($O_D, $O_S);
+
+sub err { die "ERR!! @_\n" }
+
+while (@ARGV && (local $_ = $ARGV[0]) =~ s/^-//) {
+	shift; last if $_ eq '-';
+
+	if (/^\d+\z/) {
+		$N_D = 0;
+		$N_F = int $COLS / ($O_N = 0+$_) - 2;
+		push @O_REC, "-$_";
+	} elsif ($_ eq 's') {
+		$O_S = 3;
+		push @O_REC, "-$_";
+	} elsif ($_ eq 't') {
+		$O_S = 4;
+		push @O_REC, "-$_";
+	} elsif ($_ eq 'd') {
+		$O_D = 1;
+	} else {
+		err "bad opt '-$_'";
+	}
+}
+
+if (!$O_N && $N_D+$N_F > (my $nr = $COLS - (1+2+18))) {
+	$N_D = int $nr * $N_D / ($N_D + $N_F);
+	$N_F = $nr - $N_D;
+}
+
+sub lsfile
+{
+	my ($df, $f) = @_;
+
+	my @st = (stat $df)[7, 9];
+
+	my $is_d = -d _ || 0 or do {
+		-T _ or return if @st;
+	};
+
+	[$is_d, $f, -l $df, @st]; # $O_S !!!
+}
+
+sub cmpfile
+{
+	$b->[0] <=> $a->[0]
+		or
+	$O_S && $b->[$O_S] <=> $a->[$O_S]
+		or
+	$a->[1] cmp $b->[1];
+}
+
+my $NR; sub showfile
+{
+	my $d = shift;
+$d .= '/' if length $d && $d !~ /\/\z/;	#!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
+	my ($is_d, $f, $is_l, @st) = @$_;
+
+	my $url = $d . $f;
+
+	substr($f, $N_F-1) = '*' if length $f > $N_F;
+	$d = $N_D != 0 && '*' . substr $d, 1-$N_D if length $d > $N_D;
+	my $nam = $d . $f; my $len = -1 + length $nam;
+
+	if ($is_d) {
+		$url = join ' ', 'ls:', @O_REC, $url;
+	} else {
+		$url = "file:$url";
+		$nam = "<tt>$nam</tt>"
+	}
+	$url = "<a href=\"$url\">$nam</a>" . ($is_l ? "<b>@</b>" : ' ');
+
+	if ($O_N) {
+		$NR = 0 if ++$NR == $O_N;
+		print $url, $NR ? ' ' x ($N_F - $len) : "\n";
+	} else {
+@st=(0,0) unless@st;
+		my $s = $st[0]; if ($s > 99999) {
+			($s = int .5 + $s / 1024) < 1024 and $s .= $_, last
+				for qw(k m g t);
+		}
+		my @t = localtime $st[1];
+		my $z = sprintf '%5s %s %2d %5s', $s,
+			qw(jan feb mar apr may jun jul aug sep oct nov dec)[$t[4]],
+			$t[3], $^T-$st[1] >= 0 && $^T-$st[1] < 3*30*86400
+				? sprintf "%02d:%02d", @t[2,1] : 1900 + $t[5];
+
+		print	' ', $url,
+			' ' x ($N_D+$N_F - $len),
+			"$z\n";
+	}
+}
+
+my %DIR;
+
+sub lsdir
+{
+	my $df = shift; opendir my $fdf, $df
+		or return $DIR{$df} = "readdir: $!";
+
+	#$_ eq readdir $fdf or err 'lsdir: dots' for qw(. ..);
+
+	push @{$DIR{$df}},
+		map { lsfile "$df/$_", $_ } readdir $fdf;
+}
+
+sub browse
+{
+	print "<pre>\n";
+
+	for my $df (@_) {
+		(my $d = $df) =~ s'([^/]*)/*\z'';
+		my $f = $1;
+
+		my $fe = lsfile $df, $f or next;
+		$O_D || !$fe->[0]
+			? push @{$DIR{$d}}, $fe
+			: lsdir $df;
+	}
+
+	for my $d (sort keys %DIR) {
+		print "$d:\n" if $O_N && length $d;
+
+		showfile $d for sort cmpfile @{$DIR{$d}};
+
+		$NR = 0, print "\n" if $NR;
+		print "\n";
+	}
+
+	print "</pre>\n";
+}
+
+browse @ARGV;

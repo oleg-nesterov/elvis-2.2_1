@@ -1,0 +1,149 @@
+#!/usr/bin/perl -w
+use strict;
+
+my $CPP = 'gcc -E -D__ASSEMBLY__ -D__KERNEL__ -nostdinc -dD';
+my $NOP = join '|', qw(.incbin .size .string .type CFI_ cfi_);
+
+my (@SKIP, $O_TRACK);
+
+sub usage
+{
+	die "ERR!! usage.\n";
+}
+
+while (@ARGV && ord $ARGV[0] == ord '-')
+{
+	my $o = substr shift, 1;
+
+	if ($o eq '-') {
+		last;
+	} elsif ($o eq 'track') {
+		$O_TRACK = 1;
+	} else {
+		$CPP .= " -$o ";
+		$CPP .= shift || usage
+			if 1 == length $o;
+	}
+}
+
+my %_file;
+sub  file($)
+{
+	my $file = shift;
+	$_file{$file} ||= do {
+		open my $fdh, '<', $file
+			or die "ERR!! can't open '$file': $!.\n";
+		local $.;
+		[<$fdh>];
+	};
+}
+
+my $WAIT; sub show { print @_ unless $WAIT }
+my $CURR; sub ptag { show "# $. \"$CURR\"\n@_\n" }
+
+for my $MAIN (@ARGV)
+{
+	print	"/*\n  ---- $MAIN\n */\n",
+		"# 1 \"$MAIN\"\n",
+		'void ASM_',
+		do {($_ = $MAIN) =~ s/\W/_/g; $_; },
+		"()\n{\n";
+
+	($CURR, $WAIT) = $MAIN;
+	my $main = my $targ = 1;
+	my (%macr, %glob, %gdef, %ldef, $ldef);
+
+	open my $cpp, "$CPP $MAIN |"
+		or die "ERR!! pipe: '$CPP'\n---- $!.\n";
+
+	while (<$cpp>)
+	{
+		s/^\s*//;
+		if (s/^#\s*//) {
+			if (/^(\d+)\s+"([^"]+)"/) {
+				my $curr = $CURR;
+				($., $CURR) = ($1-1, $2);
+				if ($WAIT) {
+					undef $WAIT if $WAIT eq $CURR;
+				} else {
+					$CURR =~ $_ and $WAIT = $curr, last
+						for @SKIP;
+				}
+				$main = $CURR eq $MAIN;
+				$targ = $CURR =~ /\.S\z/;
+				$ldef = $ldef{$CURR} ||= {};
+			}
+			elsif (/^define\s+(\w+)/) {
+				$gdef{$1}++; $ldef->{$1}++;
+				chomp, ptag "#$_" if $targ;
+			}
+			next;
+		}
+
+		next if ord $CURR == ord '<built-in>';
+
+		my $orig = (file $CURR)->[$.-1];
+		$orig =~ /^\s*#\s*include\s+["<]([^">]+)/
+			&& $targ && $1 !~ /\.S\z/
+			and show $orig;
+
+		# if this line was preprocessed, print macrocall
+		$orig =~ s/\s*(?:#.*)?\z//s;
+		$gdef{$_} && !$ldef->{$_} and ptag "\t$_(ASM);"
+			for split /\W/, $orig;
+
+		s/\s*(?:#.*)?\z//s;
+		for (split /\s*;\s*/) {
+			my $tok = s/^(\D\w+)\s*//
+				? $1 : next;
+
+			if ($tok =~ /^(?:$NOP)/o) {
+			}
+			elsif ($tok eq '.section') {
+				/(\w+)/; ptag "\tSECTION $1;";
+			}
+			elsif ($tok eq '.globl') {
+				s/,/ /g; ++$glob{$_} for split;
+			}
+			elsif (ord == ord ':') {
+				show "}\n\n";
+				$tok =~ s/^\.//; $ldef->{$tok}++;
+				ptag $glob{$tok} ? 'GLOBAL' : 'LOCAL',
+					"$tok()\n{";
+			}
+			elsif (ord == ord '=') {
+				$gdef{$tok}++; $ldef->{$tok}++;
+				ptag "#define\t$tok\t$_";
+			}
+			elsif ($tok eq '.macro') {
+				s/^\s*(\S+)\s*//;
+				$tok = $1; my @arg = split /\s*,\s*/;
+
+				$gdef{$tok}++; $ldef->{$tok}++;
+				ptag "#define\t$tok\t@arg";
+
+				s/=.*//, ++$macr{$_} for @arg;
+			}
+			elsif ($tok eq '.endm') {
+				undef %macr;
+			}
+			elsif ($gdef{$tok}) {
+				# hope this is macro, print macrocall
+				s/%\w+/0/g; s/\w*=//g; s/\W/ /g;
+				$_ = join ', ', split ' ', $_;
+				ptag "\t$tok($_);";
+			}
+			elsif (length) {
+				s/%\w+//g;
+				$macr{$_} #|| $ldef->{$_}
+					or ptag "\t$_(ASM, \"$tok\");"
+					for grep /^\D/, split /\W/;
+			}
+		}
+	}
+
+	print "}\n\n";
+
+	push @SKIP, qr/^\Q$MAIN\E\z/
+		if $O_TRACK;
+}

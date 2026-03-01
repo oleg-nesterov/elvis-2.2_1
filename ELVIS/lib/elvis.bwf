@@ -1,0 +1,4 @@
+if !bang && edited && time != "" && time != time(file)
+	then error file's timestamp has changed
+if bk && !new && exists(file) && !exists((file)~)
+	then eval ! mv (file) (file)~

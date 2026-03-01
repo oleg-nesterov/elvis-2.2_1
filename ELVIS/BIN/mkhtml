@@ -1,0 +1,281 @@
+#!/usr/bin/perl -w
+use strict;
+my ($A_FILE, $A_FUNC) = (24, 24);
+
+sub esc($)
+{
+	my $s = $_[0];
+	$s =~ s/&/&amp;/g; $s =~ s/</&lt;/g; $s;
+}
+
+sub pre($$)
+{
+	my ($n, $t) = @_;
+
+	$t = $n > 0
+		? substr $t,0,$n
+		: substr $t,  $n;
+
+	esc($t) . ' ' x (abs($n) - length $t)
+}
+
+my %_file;
+sub  file($)
+{
+	my $file = shift;
+	$_file{$file} ||= do {
+		open my $fdh, '<', $file
+			or return;
+		local $.;
+		[<$fdh>];
+	};
+}
+
+sub __check
+{
+	my ($r, $s) = @_;
+
+	$s =~ $_ or  return 0 for @{$r->[2]};	# push_filters
+	$s =~ $_ and return 0 for @{$r->[1]};	# -/ from argv
+	$s =~ $_ and return 1 for @{$r->[0]};	# +/ from argv
+
+	!@{$r->[0]};
+}
+
+my %CHECK;
+sub check
+{
+	__check $CHECK{+shift}, shift or return
+		while @_;
+	1;
+}
+
+sub esc_text
+{
+	my ($text, $qr_sym) = (esc shift, shift);
+	$text =~ s|($qr_sym)|<i>$1</i>|g if $qr_sym;
+	$text;
+}
+
+my ($ROOT, %OPTS, @CTXT, $LINE) = '';
+
+sub push_filters
+{
+	my ($qr_sym, $filt) = shift;
+	push @$filt, qr/(?:->|\.)\s*$qr_sym/ if $OPTS{-f};
+	$filt;
+}
+
+sub main
+{
+	my ($cmd, $split, $qr_sym, $refile) = @_;
+
+	local $CHECK{t}[2] = push_filters $qr_sym;
+	undef $qr_sym if $OPTS{-b};
+
+	chdir $ROOT if $ROOT;
+	open my $pipe, "$cmd |" or
+		die "ERR!! pipe '$cmd': $!.\n";
+
+	my ($C_FILE, $C_FUNC, $C_LINE) = '';
+
+	while (<$pipe>)
+	{
+		my ($file, $line, $func, $text) = $split->()
+			or next;
+
+		$text //= (file $file)->[$line-1] =~ s/^\h*//r;
+
+		if ($refile && $file =~ $refile) {
+			$_ = file $file and $_->[$line - 2]
+				=~ /^\s*#\S*\s+(\d+)\s+["<]([^"<]+)/
+				and ($line, $file) = ($1, $2);
+			$_ = file $file
+				and $text = $_->[$line - 1];
+		}
+
+		check f => $file, t => $text or next;
+
+		print "<pre>\n" unless $LINE++;
+
+		my $path = (ord$file != ord'/' && $ROOT) . $file;
+		my @head = ("<a href=\"$path?$line\">",
+			pre(-$A_FILE, $file), sprintf('</a>%5d ', $line),
+			$func && '<b>'.pre($A_FUNC, $func).'</b> ');
+
+		if (my ($up, $dn) = @CTXT and my $src = file $file)
+		{
+			unshift @head, "<hr>\n";
+
+			$C_FILE eq $file && $C_FUNC eq $func
+				or $C_LINE = -1;
+
+			my ($n, @text); my $c = sub {
+				@head = () if $n <= $C_LINE;
+				$n < $C_LINE;
+			};
+
+			for ($n = $line-2; $up && $n >= 0 && !$c->(); --$n) {
+				--$up, unshift @text, $src->[$n]
+					if $src->[$n] =~ /\S/;
+			}
+
+			for ($n = $line-1; $dn >= 0 && $n <= $#$src; ++$n) {
+				--$dn, $c->() || push @text, $src->[$n]
+					if $src->[$n] =~ /\S/;
+			}
+
+			($C_FILE, $C_FUNC, $C_LINE) = ($file, $func, $n);
+
+			chomp($text = join '', "\n", @text);
+		}
+
+		print @head, esc_text $text, $qr_sym;
+	}
+} END {
+	if ($LINE) {
+		print "<hr>\n" if @CTXT;
+		print "</pre>\n";
+	}
+}
+
+sub usage
+{
+	die "ERR!! usage.\n";
+}
+
+my %CMD;
+
+my $CS_CMD = 'cscope -dL';
+my %CS_OPT = qw(a -0 d -1 r -2 c -3 i -8 x -9);
+my $CS_OPT = '-1';
+
+$CMD{CS}{O} = sub
+{
+	if (s/^-//) {
+		if (exists $CS_OPT{$_}) {
+			$CS_OPT = $CS_OPT{$_};
+		}
+		elsif ($_ eq 't') {
+			defined(my $t = shift @ARGV)
+				or usage;
+			for (split /:/, $t) {
+				next if ord == ord '.';
+				s`[^/]+\z``, -d || next unless -d;
+				/\/\z/ or $_ .= '/';
+				$ROOT = $_; last;
+			}
+		}
+		else { usage }
+	}
+	else {
+		(my $qr_sym = $_) =~ s/\./\\w/g;
+		main "$CS_CMD $CS_OPT $_",
+			sub { (split ' ', $_, 4)[0,2,1,3] },
+			qr/\b$qr_sym\b/, qr/\b__ASM__\.c\z/o;
+	}
+};
+
+my $DS_CMD = 'semind search --format "%f|%l|%C|%s"';
+my @DS_OPT;
+
+$CMD{DS}{O} = sub {
+	if (ord == ord'-') {
+		push @DS_OPT, $_, shift(@ARGV) // usage;
+	} else {
+		my ($qs, $pr) = ($_, '\b');
+		$qs =~ s/^.*?\.// and $pr = '(?:->|\.)\s*';
+		$qs =~ s/\?/\\w/g;
+		$qs =~ s/\*/(?:\\w\*)/g;
+		main "$DS_CMD @DS_OPT '$_'",
+			sub { my @l = split /\|/,$_,4; $l[2] ||= ' '; $l[3] =~ s/^\h*//; @l },
+			qr/$pr$qs\b/;
+	}
+};
+
+my @GR_CMD = 'grep </dev/null -n --with-filename -r';
+
+$CMD{GR}{O} = sub
+{
+	$_ eq '--' ? $_ = ''
+		: return push @GR_CMD, $_
+		if ord == ord'-';
+
+	main "@GR_CMD -- $_ @ARGV",
+		sub {
+			$_ = "$1:0:==== BINARY MATCH ====\n"
+				if /^Binary file (.*?) matches$/;
+			my @line = split /:/, $_, 3;
+			splice @line, 2,0, '';
+			@line;
+		},
+		qr/$_/;
+
+	@ARGV = ();
+};
+
+my @GG_CMD = 'git-grep -pn';
+
+sub gg_func
+{
+	local $_ = $_[0];
+	/^(?:COMPAT_)?SYSCALL_DEFINE\d\s*\(\s*(\w+)/
+		and return 'sys_' . $1;
+	/(\w+)\s*\(/ || /^\s*(?:#\s*define|struct|class|sub)\s+(\w+)/
+		and return $1;
+	chomp; return $_;
+}
+$CMD{GG}{O} = sub
+{
+	$_ eq '--' ? $_ = ''
+		: return push @GG_CMD, $_
+		if ord == ord'-';
+
+	main "@GG_CMD -- $_ @ARGV",
+		sub {
+			CORE::state $func = ' ';
+			if (/^\S+=\d+=/) {
+				$func = gg_func $';
+				return;
+			}
+
+			my ($fl, $ln, $tx) = split /:/, $_, 3;
+			my $fn = $func; for ($tx) {
+				$fn = ' ' if $fn and
+					/^(?:\S|\s*[*#])/;
+				s/^\h*//;
+			}
+			$fl, $ln, $fn, $tx;
+		},
+		qr/$_/;
+
+	@ARGV = ();
+};
+
+if (0) {
+	open my $fd, '>', "/tmp/ARGS" or die;
+	print $fd "=$_=\n" for @ARGV;
+}
+
+my $CMD = $CMD{+shift} || usage;
+
+while (defined($_ = shift))
+{
+	if (/^[-+]\d+\z/) {
+		if (ord == ord'-') {
+			$CTXT[0] = 0-$_;
+			$CTXT[1] = 0-$_ unless defined $CTXT[1];
+		} else {
+			$CTXT[1] = 0+$_;
+		}
+	}
+	elsif (s/^([-+])(\w?)\///) {
+		push @{$CHECK{$2||'f'}[ord$1==ord'-' ?1:0]}, qr/$_/;
+	}
+	elsif (/^-[bf]\z/) {
+		$OPTS{$_} = 1;
+	}
+	else {
+		$CMD->{O}()
+	}
+}

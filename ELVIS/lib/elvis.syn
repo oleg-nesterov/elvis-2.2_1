@@ -1,0 +1,104 @@
+language c
+extension .c .h .cc .cpp .hh .i .hpp
+keyword auto bool break case catch char class const const_cast continue default
+keyword defined delete do double dynamic_cast else enum extern false far float
+keyword friend for goto if inline int long namespace near new operator private
+keyword protected public register reinterpret_cast return short signed sizeof
+keyword static static_cast struct switch template this throw true try typedef
+keyword typeof union unsigned using virtual void volatile while
+keyword likely unlikely
+comment //
+comment /* */
+preprocessor #
+prepquote < >
+function (
+string "
+character '
+other allcaps final_t
+font prep	\
+font punct	~ ! % ^ & * - + = | < > ?
+font brack	( ) { } [ ]
+font eop	. , ; :
+
+language faust
+extension .dsp .lib
+keyword		par seq import library component process
+keyword		an ba co de dm dx en fi ho ma ef os no pf pm re ro sp si sy ve sf
+comment	//
+comment	/* */
+string	"
+other allcaps final_t
+font keyword	: . ' @ ~
+font punct	, ! % ^ & * - + = | < >
+font brack	( ) { } [ ]
+font eop	;
+function (
+
+language asm
+extension .s
+comment #
+comment /* */
+preprocessor #
+prepquote < >
+string "
+other initialcaps allcaps
+font function	call jmp jz jnz je jne ja jb jae jbe jl jg jle jge
+font keyword	. :
+font number	$
+font prep	\
+font punct	~ ! % ^ & * - + = | < > ?
+font brack	( ) { } [ ]
+font eop	;
+font comment	CFI_STARTPROC CFI_ENDPROC CFI_DEF_CFA CFI_DEF_CFA_REGISTER CFI_DEF_CFA_OFFSET
+font comment	CFI_ADJUST_CFA_OFFSET CFI_OFFSET CFI_REL_OFFSET CFI_REGISTER CFI_RESTORE
+font comment	CFI_REMEMBER_STATE CFI_RESTORE_STATE CFI_UNDEFINED CFI_SIGNAL_FRAME
+
+language perl
+extension .pl .pm
+keyword BEGIN END CORE __END__ __FILE__ __LINE__ AUTOLOAD DESTROY INIT
+keyword abs accept alarm and atan2 bind binmode bless caller chdir chmod
+keyword chomp chop chown chr chroot close closedir cmp connect continue cos
+keyword crypt dbmclose dbmopen defined delete die do dump each else elsif
+keyword endgrent endhostent endnetent endprotoent endpwent endservent eof
+keyword eq eval exec exists exit exp fcntl fileno flock for foreach fork
+keyword format formline ge getc getgrent getgrgid getgrnam gethostbyaddr
+keyword gethostbyname gethostent getlogin getnetbyaddr getnetbyname
+keyword getnetent getpeername getpgrp getppid getpriority getprotobyname
+keyword getprotobynumber getprotoent getpwent getpwnam getpwuid
+keyword getservbyname getservbyport getservent getsockname getsockopt
+keyword glob gmtime goto grep gt hex if index int ioctl join keys kill
+keyword last lc lcfirst le length link listen local localtime log lstat
+keyword lt m map mkdir msgctl msgget msgrcv msgsnd my ne next no not oct
+keyword open opendir or ord our pack package pipe pop pos print printf push q
+keyword qq quotemeta qw qx rand read readdir readline readlink readpipe
+keyword recv redo ref rename require reset return reverse rewinddir rindex
+keyword rmdir s scalar seek seekdir select semctl semget semop send setgrent
+keyword sethostent setnetent setpgrp setpriority setprotoent setpwent
+keyword setservent setsockopt shift shmctl shmget shmread shmwrite shutdown
+keyword sin sleep socket socketpair sort splice split sprintf sqrt srand
+keyword stat study sub substr symlink syscall sysopen sysread system syswrite
+keyword tell telldir tie tied time times tr truncate uc ucfirst umask undef
+keyword unless keyword unlink unpack unshift untie until use utime values vec
+keyword wait waitpid wantarray warn while write x xor y sysseek
+keyword state given when
+prefix CORE::
+comment #
+startword $@%
+inword :
+string "
+string '
+"strnewline empty
+"documentation =cut
+regexp /`
+useregexp {(,~&|=! if unless while until grep map split m qr and or
+useregsub s tr
+other initialpunct
+font other $" $#
+mostly function
+font punct	~ ! ^ & * - + = | < > ? \ .
+font brack	( ) { } [ ]
+font eop	, ;
+color other like normal
+
+language html
+extension .html .htm .jsp .asp .php
